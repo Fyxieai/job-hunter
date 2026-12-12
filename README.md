@@ -4,7 +4,7 @@ A Claude Code skill that interviews her once, finds remote jobs every morning, w
 
 ## How a day works
 
-1. **8:00 am** the VM finds new remote jobs (Himalayas + Remotive), drops scams and anything below her pay floor, writes a resume PDF for the best 10, and makes a numbered list.
+1. **8:00 am** the VM finds new remote jobs (Himalayas, Remotive, Jobicy, RemoteOK, We Work Remotely), drops scams and anything below her pay floor, writes a resume PDF for the best 10, and makes a numbered list.
 2. She opens **Claude app → Code → Job Hunter** and says `show today's jobs`.
 3. She says `apply to 1, 3, 5`. Claude fills each form with her real info + that job's resume, shows a short summary, and submits after her yes.
 4. Anything with a CAPTCHA or login comes back as a link for her to finish by hand.

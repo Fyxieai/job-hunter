@@ -2,9 +2,11 @@
 
 usage: find_jobs.py ~/job-hunter-data/profile.json ~/job-hunter-data/applied.json queue/<date>/jobs.json
        find_jobs.py --test
-Sources: Himalayas and Remotive public APIs (both ask for a link back; this is personal use only).
+Sources: Himalayas, Remotive, Jobicy, RemoteOK APIs + We Work Remotely RSS (all ask for a link back; personal use only).
+Dynamite Jobs has no feed (JS-rendered, rate-limits bots), so it is not here.
 """
-import html, json, os, re, sys, urllib.parse, urllib.request
+import functools, html, itertools, json, os, re, sys, urllib.parse, urllib.request
+import xml.etree.ElementTree as ET
 
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131 Safari/537.36"
 US_OK = re.compile(r"\b(us|usa|united states|u\.s\.|north america|americas|anywhere|worldwide)\b", re.I)
@@ -17,10 +19,21 @@ SCAM = re.compile(
 MAX_OUT = 40
 
 
-def get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+@functools.lru_cache(maxsize=None)  # RemoteOK / WWR feeds are fetched once per run, not once per title
+def get_raw(url):
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=30) as r:
-        return json.load(r)
+        return r.read()
+
+
+def get(url):
+    return json.loads(get_raw(url))
+
+
+def matches(q, *fields):
+    """Every word of the search phrase appears somewhere in the fields (for feeds with no search)."""
+    blob = " ".join(fields).lower()
+    return all(w in blob for w in q.lower().split())
 
 
 def text(s):
@@ -58,6 +71,51 @@ def remotive(q):
         }
 
 
+def jobicy(q):
+    d = get("https://jobicy.com/api/jobs?" + urllib.parse.urlencode({"count": 50, "geo": "usa", "tag": q}))
+    for j in d.get("jobs", []):
+        if not matches(q, j["jobTitle"], " ".join(j.get("jobIndustry") or [])):  # its tag filter is loose
+            continue
+        yield {
+            "title": j["jobTitle"], "company": j["companyName"], "url": j["url"], "source": "Jobicy",
+            "location": j.get("jobGeo") or "Anywhere",
+            "pay_hourly": hourly(float(j["salaryMin"]), j.get("salaryPeriod")) if j.get("salaryMin") else None,
+            "pay_text": f"{j.get('salaryMin')}-{j.get('salaryMax')} {j.get('salaryCurrency') or ''}/{j.get('salaryPeriod')}"
+            if j.get("salaryMin") else "",
+            "description": text(j.get("jobDescription")),
+        }
+
+
+def remoteok(q):
+    for j in get("https://remoteok.com/api")[1:]:  # item 0 is the legal notice
+        if not matches(q, j.get("position", ""), " ".join(j.get("tags") or [])):
+            continue
+        yield {
+            "title": j["position"], "company": j["company"], "url": j["url"], "source": "RemoteOK",
+            "location": j.get("location") or "Anywhere",
+            "pay_hourly": hourly(j.get("salary_min"), "annual"),
+            "pay_text": f"{j['salary_min']}-{j['salary_max']} USD/year" if j.get("salary_min") else "",
+            "description": text(j.get("description")),
+        }
+
+
+def weworkremotely(q):
+    for i in ET.fromstring(get_raw("https://weworkremotely.com/remote-jobs.rss")).iter("item"):
+        title, cat = i.findtext("title") or "", i.findtext("category") or ""
+        if not matches(q, title, cat):
+            continue
+        company, _, role = title.partition(": ")
+        yield {
+            "title": role or title, "company": company, "url": i.findtext("link"), "source": "We Work Remotely",
+            "location": " ".join(filter(None, [i.findtext("region"), i.findtext("country")])) or "Anywhere",
+            "pay_hourly": None, "pay_text": "",
+            "description": text(i.findtext("description")),
+        }
+
+
+SOURCES = (himalayas, remotive, jobicy, remoteok, weworkremotely)
+
+
 def keep(job, profile, seen):
     """Return None to keep, or the reason it was dropped."""
     if job["url"] in seen:
@@ -80,9 +138,9 @@ def main(profile_path, applied_path, out_path):
         seen = set(json.load(open(applied_path)))
     except FileNotFoundError:
         seen = set()
-    out, dropped = [], {}
+    out, dropped = {src.__name__: [] for src in SOURCES}, {}
     for q in profile.get("wanted_titles", []):
-        for source in (himalayas, remotive):
+        for source in SOURCES:
             try:
                 jobs = list(source(q))
             except Exception as e:  # one dead source shouldn't kill the run
@@ -94,9 +152,11 @@ def main(profile_path, applied_path, out_path):
                     dropped[why] = dropped.get(why, 0) + 1
                     continue
                 seen.add(job["url"])
-                job["description"] = job["description"][:3000]
-                out.append(job)
-    print(f"kept {len(out)}, dropped {dropped}", file=sys.stderr)
+                job["description"] = job["description"][:2000]
+                out[source.__name__].append(job)
+    print("kept", {k: len(v) for k, v in out.items()}, "dropped", dropped, file=sys.stderr)
+    # take from each source in turn so one big feed can't crowd out the rest
+    out = [j for row in itertools.zip_longest(*out.values()) for j in row if j]
     os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
     json.dump(out[:MAX_OUT], open(out_path, "w"), indent=1)
 
@@ -112,6 +172,7 @@ def _test():
     assert keep({**base, "description": "Interview on Telegram, we mail you a check to deposit"}, p, set()) == "scam signal"
     assert keep({**base, "description": "email hr.team@gmail.com"}, p, set()) == "scam signal"
     assert hourly(41600, "annual") == 20.0 and hourly(22, "hourly") == 22.0 and hourly(3460, "monthly") == 20.0
+    assert matches("customer support", "Customer Support Rep", "") and not matches("data entry", "Data Analyst", "")
     print("ok")
 
 
