@@ -4,9 +4,10 @@ A Claude Code skill that interviews her once, finds remote jobs every morning, w
 
 ## How a day works
 
-1. **8:00 am** the VM finds new remote jobs (Himalayas, Remotive, Jobicy, RemoteOK, We Work Remotely), drops scams and anything below her pay floor, writes a resume PDF for the best 10, and makes a numbered list.
-2. She opens **Claude app → Code → Job Hunter** and says `show today's jobs`.
-3. She says `apply to 1, 3, 5`. Claude fills each form with her real info + that job's resume, shows a short summary, and submits after her yes.
+1. **8:00 am** the VM searches 6 remote boards for customer support jobs (Dynamite Jobs through the browser, plus Himalayas, Remotive, Jobicy, RemoteOK, We Work Remotely). It drops scams, senior/engineering roles and anything under her pay floor, writes a tailored resume PDF for each good match, and makes a numbered list.
+2. **Auto-apply on** (she picks this in setup): it applies to up to 15 of them right away with the browser and marks each ✅ applied / ✋ needs you / ⏭ skipped.
+   **Auto-apply off:** she says `apply to 1, 3, 5` and it submits after her yes.
+3. She opens **Claude app → Code → Job Hunter** and says `what did you apply to today?`
 4. Anything with a CAPTCHA or login comes back as a link for her to finish by hand.
 5. Any time: `Nike offered me $15/hr, 40 hrs, 25 min drive — vs this $20/hr remote one?` → real numbers, straight answer.
 
@@ -35,9 +36,9 @@ Type `/login`, press `c` to copy the link, open it on a phone, sign in, paste th
 ```bash
 cd ~/job-hunter-data && claude remote-control --name "Job Hunter"
 ```
-**5. Test the morning run once** (after she's done her setup below) — it must leave a `queue/<today>/README.md`, and the browser must show as connected:
+**5. Test the morning run once** (after she's done her setup below, with auto-apply **off** for this first test) — the browser must show as connected and it must leave a `queue/<today>/README.md`:
 ```bash
-cd ~/job-hunter-data && claude -p "/job-hunter run" --permission-mode dontAsk --allowedTools "Read,Write,Edit,Glob,WebFetch,Bash(python3 *),Bash(chromium *),Bash(mkdir *),Bash(date *)" && ls queue/*/ && claude mcp get playwright
+claude mcp get playwright && cd ~/job-hunter-data && claude -p "/job-hunter run" --permission-mode dontAsk --allowedTools "Read,Write,Edit,Glob,WebFetch,Bash(python3 *),Bash(chromium *),Bash(mkdir *),Bash(date *),mcp__playwright" && ls queue/*/
 ```
 **6. Start Remote Control for good** (also restarts itself after a reboot):
 ```bash
@@ -52,7 +53,8 @@ tmux new -d -s rc "cd ~/job-hunter-data && claude remote-control --name 'Job Hun
 
 ## Good to know
 
-- **Nothing is submitted without her yes.** The 8am run has no browser, by design. It only prepares.
+- **Auto-apply is her switch.** She turns it on or off in setup (or any time: "turn auto-apply off"). Anything unclear on a form gets left for her, never guessed.
+- **Dynamite may need her signed in once.** Setup enters her email on Dynamite's sign-in page. If Dynamite emails a code, she pastes it in the chat and the browser stays signed in. If it wants a password instead, Dynamite jobs come to her as links to apply herself; the other 5 boards stay automatic.
 - **It never makes things up.** Resumes only reword her real history. Unknown form questions get saved to `questions.md` for her to answer once.
 - **The comparison rule is in plain sight** (bottom of `skills/job-hunter/SKILL.md`). It weighs real hourly pay, hours away from her kid, and her own "how much does being home matter" score — and still says when the in-person job wins on benefits or growth.
 - **Her data never touches git.** Her profile and resumes live in `~/job-hunter-data/` on the VM, never in git.

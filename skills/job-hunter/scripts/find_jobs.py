@@ -16,7 +16,10 @@ SCAM = re.compile(
     r"pay (a|the) (fee|deposit)|@(gmail|yahoo|outlook|hotmail)\.com|no experience.{0,40}\$\d{2,3}\s*/\s*h(ou)?r",
     re.I,
 )
-MAX_OUT = 40
+MAX_OUT = 100  # big enough that a strict final cut still leaves real options
+# Roles a customer-support job seeker shouldn't burn slots on; cut here so the pool is spent on fits.
+WRONG_LEVEL = re.compile(r"\b(director|vp|vice president|head of|principal|staff|engineer|developer|counsel|architect|"
+                         r"account executive|sales)\b", re.I)
 
 
 @functools.lru_cache(maxsize=None)  # RemoteOK / WWR feeds are fetched once per run, not once per title
@@ -122,6 +125,8 @@ def keep(job, profile, seen):
         return "seen"
     if not US_OK.search(job["location"]):
         return "not US"
+    if WRONG_LEVEL.search(job["title"]):
+        return "wrong level"
     blob = (job["title"] + " " + job["description"]).lower()
     if any(a.lower() in blob for a in profile.get("avoid", [])):
         return "avoid keyword"
@@ -152,7 +157,7 @@ def main(profile_path, applied_path, out_path):
                     dropped[why] = dropped.get(why, 0) + 1
                     continue
                 seen.add(job["url"])
-                job["description"] = job["description"][:2000]
+                job["description"] = job["description"][:1200]  # Claude opens the full post only for the shortlist
                 out[source.__name__].append(job)
     print("kept", {k: len(v) for k, v in out.items()}, "dropped", dropped, file=sys.stderr)
     # take from each source in turn so one big feed can't crowd out the rest
@@ -171,6 +176,8 @@ def _test():
     assert keep({**base, "pay_hourly": 15}, p, set()) == "pay too low"
     assert keep({**base, "description": "Interview on Telegram, we mail you a check to deposit"}, p, set()) == "scam signal"
     assert keep({**base, "description": "email hr.team@gmail.com"}, p, set()) == "scam signal"
+    assert keep({**base, "title": "Director, Customer Support"}, p, set()) == "wrong level"
+    assert keep({**base, "title": "Customer Support Engineer"}, p, set()) == "wrong level"
     assert hourly(41600, "annual") == 20.0 and hourly(22, "hourly") == 22.0 and hourly(3460, "monthly") == 20.0
     assert matches("customer support", "Customer Support Rep", "") and not matches("data entry", "Data Analyst", "")
     print("ok")
