@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
 # Run on a fresh Debian 12 GCE VM, as the normal user (not root):  bash install.sh
 set -euo pipefail
-TZ_NAME="${TZ_NAME:-America/New_York}"   # the daily run fires at 8am in this timezone
+TZ_NAME="${TZ_NAME:-America/Chicago}"   # the daily run fires at 8am in this timezone (Texas = Central)
 REPO="$(cd "$(dirname "$0")" && pwd)"
 DATA="$HOME/job-hunter-data"
+
+# Free-tier e2-micro has 1 GB RAM; Chromium + Claude Code need swap to not get killed.
+if [ ! -f /swapfile ] && [ "$(awk '/MemTotal/{print $2}' /proc/meminfo)" -lt 2000000 ]; then
+  sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+  echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+fi
 
 sudo timedatectl set-timezone "$TZ_NAME"
 sudo apt-get update
