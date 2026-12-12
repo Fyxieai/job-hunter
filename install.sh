@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Run on a fresh Debian 12 GCE VM, as the normal user (not root):  bash install.sh
+set -euo pipefail
+TZ_NAME="${TZ_NAME:-America/New_York}"   # the daily run fires at 8am in this timezone
+REPO="$(cd "$(dirname "$0")" && pwd)"
+DATA="$HOME/job-hunter-data"
+
+sudo timedatectl set-timezone "$TZ_NAME"
+sudo apt-get update
+sudo apt-get install -y curl git tmux python3 chromium fonts-liberation cron
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt-get install -y nodejs
+
+curl -fsSL https://claude.ai/install.sh | bash
+export PATH="$HOME/.local/bin:$PATH"
+CLAUDE="$(command -v claude)"
+
+mkdir -p "$HOME/.claude/skills" "$DATA/queue"
+ln -sfn "$REPO/skills/job-hunter" "$HOME/.claude/skills/job-hunter"
+[ -f "$DATA/applied.json" ] || echo '{}' > "$DATA/applied.json"
+
+# Browser the assistant uses to fill applications (headless, uses the apt chromium).
+"$CLAUDE" mcp add --transport stdio --scope user playwright -- \
+  npx -y @playwright/mcp@latest --headless --executable-path /usr/bin/chromium || true
+
+# Daily 8am run: find + filter + tailor resumes. It has no browser tool, so it cannot submit anything.
+# Remote Control server comes back after a reboot.
+( crontab -l 2>/dev/null | grep -v job-hunter ; cat <<EOF
+PATH=$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin
+0 8 * * * cd $DATA && $CLAUDE -p "/job-hunter run" --permission-mode dontAsk --allowedTools "Read,Write,Edit,Glob,WebFetch,Bash(python3 *),Bash(chromium *),Bash(mkdir *),Bash(date *)" >> $DATA/run.log 2>&1 # job-hunter
+@reboot tmux new -d -s rc "cd $DATA && $CLAUDE remote-control --name 'Job Hunter'" # job-hunter
+EOF
+) | crontab -
+
+cat <<EOF
+
+Installed. Two things only a person can do (need a real terminal, once):
+  1. cd $DATA && claude      -> type /login, open the link on your phone, sign in, paste the code. Then /exit.
+  2. cd $DATA && claude remote-control --name 'Job Hunter'
+     -> answer y to "Enable Remote Control?" and "Trust this folder?". Then Ctrl+C.
+Then:  tmux new -d -s rc "cd $DATA && claude remote-control --name 'Job Hunter'"
+EOF

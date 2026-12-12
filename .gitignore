@@ -1,0 +1,5 @@
+profile.json
+queue/
+applied.json
+*.pdf
+run.log
