@@ -22,7 +22,7 @@ A Claude Code skill that interviews her once, finds remote jobs every morning, w
 gcloud compute ssh job-hunter
 ```
 ```bash
-git clone <your private repo url> ~/job-hunter && bash ~/job-hunter/install.sh
+git clone https://github.com/Fyxieai/job-hunter.git ~/job-hunter && bash ~/job-hunter/install.sh
 ```
 
 **3. Log in to Claude on the VM** (needs her Pro or Max plan — Remote Control doesn't work with an API key)
@@ -55,7 +55,7 @@ tmux new -d -s rc "cd ~/job-hunter-data && claude remote-control --name 'Job Hun
 - **Nothing is submitted without her yes.** The 8am run has no browser, by design. It only prepares.
 - **It never makes things up.** Resumes only reword her real history. Unknown form questions get saved to `questions.md` for her to answer once.
 - **The comparison rule is in plain sight** (bottom of `skills/job-hunter/SKILL.md`). It weighs real hourly pay, hours away from her kid, and her own "how much does being home matter" score — and still says when the in-person job wins on benefits or growth.
-- **Keep the repo private.** Her profile and resumes live in `~/job-hunter-data/` on the VM, never in git.
+- **Her data never touches git.** Her profile and resumes live in `~/job-hunter-data/` on the VM, never in git.
 - **Login expires** every so often. If the app shows Job Hunter offline: SSH in, `claude` → `/login`, then repeat step 6.
 - LinkedIn / Indeed are left out on purpose: auto-applying there gets accounts banned.
 - Logs: `~/job-hunter-data/run.log`. Test the morning run anytime: `cd ~/job-hunter-data && claude -p "/job-hunter run"`.
