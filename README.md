@@ -22,7 +22,7 @@ A Claude Code skill that interviews her once, finds remote jobs every morning, w
 gcloud compute ssh job-hunter
 ```
 ```bash
-git clone https://github.com/Fyxieai/job-hunter.git ~/job-hunter && bash ~/job-hunter/install.sh
+sudo apt-get update && sudo apt-get install -y git && git clone https://github.com/Fyxieai/job-hunter.git ~/job-hunter && bash ~/job-hunter/install.sh
 ```
 
 **3. Log in to Claude on the VM** (needs her Pro or Max plan — Remote Control doesn't work with an API key)
