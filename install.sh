@@ -36,7 +36,7 @@ ln -sfn "$REPO/skills/job-hunter" "$HOME/.claude/skills/job-hunter"
 ( crontab -l 2>/dev/null | grep -v job-hunter ; cat <<EOF
 PATH=$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin
 0 8 * * * cd $DATA && $CLAUDE -p "/job-hunter run" --permission-mode dontAsk --allowedTools "Read,Write,Edit,Glob,WebFetch,Bash(python3 *),Bash(chromium *),Bash(mkdir *),Bash(date *),mcp__playwright" >> $DATA/run.log 2>&1 # job-hunter
-@reboot tmux new -d -s rc "cd $DATA && $CLAUDE remote-control --name 'Job Hunter'" # job-hunter
+*/5 * * * * tmux has-session -t rc 2>/dev/null || tmux new -d -s rc "cd $DATA && $CLAUDE remote-control --name 'Job Hunter'" # job-hunter
 EOF
 ) | crontab -
 
