@@ -14,9 +14,8 @@ A Claude Code skill that interviews her once, finds remote jobs every morning, w
 ## One-time setup (~20 min, from a laptop)
 
 **1. Make the VM** (Google Cloud console → Compute Engine → Create instance)
-- Machine: `e2-small` (2 GB RAM) in `us-south1` (Dallas). About $18/month with its IP, paid from the $300 free-trial credits (90 days ≈ $55). The free-forever `e2-micro` in `us-central1` also works (installer adds swap), just slower.
-- Boot disk: Debian 12.
-- Boot disk: 20 GB balanced disk.
+- Machine: `e2-small` (2 GB RAM) in `us-central1` (Iowa; Dallas was out of disk capacity). About $15/month with its IP, paid from the $300 free-trial credits. The free-forever `e2-micro` in `us-central1` also works (installer adds swap), just slower: switch to it when the trial ends.
+- Boot disk: the default Debian (12 or 13), 10 GB balanced disk.
 
 **2. Copy this repo onto it and install**
 ```bash
